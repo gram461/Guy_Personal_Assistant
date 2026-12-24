@@ -1,9 +1,11 @@
 import type { Failure, Synergy } from '@/Guy-Scraper/desktop/ui/bridge'
+import { signInWithGoogle, type GoogleSignInDeps } from './nativeGoogle'
 import { signInAndRead, type SignInDeps } from './nativeSignIn'
 
 // What the phone app uses in place of the website's bridge. Everything the website does stays (grades and edits are kept on the
 // phone, Delete my data works); the Schoology sign-in is the in-app window instead of a bookmark or a file.
-export function createAppBridge(base: Synergy, deps: SignInDeps): Synergy {
+// `google` is left out by app versions that don't have the secure sign-in sheet.
+export function createAppBridge(base: Synergy, deps: SignInDeps, google?: GoogleSignInDeps): Synergy {
   const fail = (message: string): Promise<Failure> => Promise.resolve({ ok: false, message })
 
   async function readFromSchoology(fresh: boolean) {
@@ -33,8 +35,16 @@ export function createAppBridge(base: Synergy, deps: SignInDeps): Synergy {
       return result
     },
 
-    // Not in the phone app yet. Google refuses to sign people in inside an app's own window, so calendar and email stay on the website.
-    googleStatus: () => Promise.resolve({ ok: true, configured: false, connected: false, email: null }),
+    // Google signs in through Apple's secure sheet. Calendar, email and disconnect then work the same as on the website.
+    ...(google
+      ? {
+          googleConnect: async () => {
+            const result = await signInWithGoogle(google)
+            return result.ok ? base.googleStatus() : fail(result.message)
+          },
+        }
+      : { googleStatus: () => Promise.resolve({ ok: true as const, configured: false, connected: false, email: null }) }),
+
     exportTsv: () => fail('Exporting a file is not available in the phone app.'),
     openFolder: () => fail('There is no data folder on a phone. Your data is kept in this app.'),
   }

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { App } from '@/Guy-Scraper/desktop/ui/App'
 import '@/Guy-Scraper/desktop/ui/styles.css'
 import { createAppBridge } from './appBridge'
+import type { SecureSignInLike } from './nativeGoogle'
 import type { InAppBrowserLike } from './nativeSignIn'
 import { createGradesReceiver, TRUSTED_ORIGIN } from './receiveGrades'
 import InstallPrompt from './InstallPrompt'
@@ -18,11 +19,14 @@ const loadHelperCode = () => (helperCode ??= fetch('/synergy-native-grabber.js')
 // In the phone app the website runs inside a native shell, and the Schoology sign-in is the shell's own window.
 function chooseBridge() {
   if (!Capacitor.isNativePlatform()) return webBridge
-  return createAppBridge(webBridge, {
-    plugin: registerPlugin<InAppBrowserLike>('InAppBrowser'),
-    loadHelperCode,
-    schoologyOrigin: TRUSTED_ORIGIN,
-  })
+  const google = Capacitor.isPluginAvailable('SecureSignIn')
+    ? { secureSignIn: registerPlugin<SecureSignInLike>('SecureSignIn'), siteOrigin: window.location.origin }
+    : undefined
+  return createAppBridge(
+    webBridge,
+    { plugin: registerPlugin<InAppBrowserLike>('InAppBrowser'), loadHelperCode, schoologyOrigin: TRUSTED_ORIGIN },
+    google,
+  )
 }
 
 export default function SynergyApp() {

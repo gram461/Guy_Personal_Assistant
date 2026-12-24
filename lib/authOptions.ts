@@ -22,6 +22,7 @@ export const authOptions: NextAuthOptions = {
     // the encrypted refresh token is saved on the server, and short-lived access tokens are fetched from it when needed.
     async jwt({ token, account }) {
       if (account && token.sub) {
+        token.signedInAt = Date.now()
         await ensureUser(token.sub)
         if (account.refresh_token) await saveGoogleRefreshToken(token.sub, account.refresh_token)
       }

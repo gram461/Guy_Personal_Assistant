@@ -8,6 +8,7 @@ type Handle = { remove: () => Promise<void> | void }
 export type InAppBrowserLike = {
   openWebView: (options: { url: string; title?: string }) => Promise<{ id: string }>
   addListener(event: 'urlChangeEvent', listener: (e: { id?: string; url: string }) => void): Promise<Handle>
+  addListener(event: 'browserPageLoaded', listener: (e: { id?: string }) => void): Promise<Handle>
   addListener(event: 'messageFromWebview', listener: (e: { id?: string; detail?: Record<string, unknown> }) => void): Promise<Handle>
   addListener(event: 'closeEvent', listener: (e: { id?: string }) => void): Promise<Handle>
   executeScript: (options: { code: string; id?: string }) => Promise<void>
@@ -59,14 +60,22 @@ export async function signInAndRead(deps: SignInDeps, options: { fresh: boolean 
   })
 
   let reading = false
+  let atHome = false
   const mine = (id?: string) => viewId === null || id === undefined || id === viewId
 
   try {
     // One at a time, so if a later one fails the earlier ones are still cleaned up below.
     handles.push(
       await plugin.addListener('urlChangeEvent', event => {
-        if (!mine(event.id) || reading || !isSchoologyHome(event.url, schoologyOrigin)) return
-        // Once is enough: Schoology changes its address many times while the home page loads.
+        if (mine(event.id)) atHome = isSchoologyHome(event.url, schoologyOrigin)
+      }),
+    )
+    // The address changes before the new page has arrived, so a script run at that moment lands on the page being left
+    // (the sign-in provider's). Wait until the home page has loaded.
+    handles.push(
+      await plugin.addListener('browserPageLoaded', event => {
+        if (!mine(event.id) || reading || !atHome) return
+        // Once is enough, even if the page loads again.
         reading = true
         void deps
           .loadHelperCode()

@@ -5,11 +5,11 @@ import { createAppBridge } from '@/components/synergy/appBridge'
 import { isSchoologyHome, signInAndRead, type InAppBrowserLike } from '@/components/synergy/nativeSignIn'
 
 const SCHOOL = 'https://fuhsd.schoology.com'
-type Event = 'urlChangeEvent' | 'messageFromWebview' | 'closeEvent'
+type Event = 'urlChangeEvent' | 'browserPageLoaded' | 'messageFromWebview' | 'closeEvent'
 
 // Plays the part of the in-app browser plugin, so a test can be the "person" signing in.
 function fakePlugin() {
-  const listeners: Record<Event, ((payload: never) => void)[]> = { urlChangeEvent: [], messageFromWebview: [], closeEvent: [] }
+  const listeners: Record<Event, ((payload: never) => void)[]> = { urlChangeEvent: [], browserPageLoaded: [], messageFromWebview: [], closeEvent: [] }
   const plugin = {
     openWebView: vi.fn(async () => ({ id: 'w1' })),
     addListener: vi.fn(async (event: Event, callback: (payload: never) => void) => {
@@ -50,6 +50,9 @@ describe('signInAndRead', () => {
     expect(plugin.executeScript).not.toHaveBeenCalled() // still signing in
 
     emit('urlChangeEvent', { id: 'w1', url: `${SCHOOL}/home#/?_k=abc` })
+    await Promise.resolve()
+    expect(plugin.executeScript).not.toHaveBeenCalled() // the address has changed, but the page hasn't loaded
+    emit('browserPageLoaded', { id: 'w1' })
     await vi.waitFor(() => expect(plugin.executeScript).toHaveBeenCalledWith({ code: 'HELPER_CODE', id: 'w1' }))
     emit('messageFromWebview', { id: 'w1', detail: grades('tsv-text') })
 
@@ -63,6 +66,7 @@ describe('signInAndRead', () => {
     const pending = signInAndRead(deps(plugin), { fresh: false })
     await opened(plugin)
     for (let i = 0; i < 5; i++) emit('urlChangeEvent', { id: 'w1', url: `${SCHOOL}/home#/step${i}` })
+    for (let i = 0; i < 3; i++) emit('browserPageLoaded', { id: 'w1' })
     await vi.waitFor(() => expect(plugin.executeScript).toHaveBeenCalled())
     emit('messageFromWebview', { id: 'w1', detail: grades() })
     await pending
@@ -84,6 +88,8 @@ describe('signInAndRead', () => {
     await opened(plugin)
     emit('urlChangeEvent', { id: 'w1', url: 'https://fuhsd.schoology.com.evil.example/home' })
     emit('urlChangeEvent', { id: 'other', url: `${SCHOOL}/home` })
+    emit('browserPageLoaded', { id: 'w1' })
+    emit('browserPageLoaded', { id: 'other' })
     emit('messageFromWebview', { id: 'other', detail: grades('stolen') })
     emit('messageFromWebview', { id: 'w1', detail: { type: 'something-else' } })
     emit('messageFromWebview', { id: 'w1', detail: { type: GRADES_MESSAGE, version: 1, tsv: 5 } })
@@ -132,6 +138,7 @@ describe('signInAndRead', () => {
     const pendingA = signInAndRead(deps(a.plugin, { loadHelperCode: async () => { throw new Error('offline') } }), { fresh: false })
     await opened(a.plugin)
     a.emit('urlChangeEvent', { id: 'w1', url: `${SCHOOL}/home` })
+    a.emit('browserPageLoaded', { id: 'w1' })
     expect(await pendingA).toMatchObject({ ok: false, message: expect.stringContaining('internet connection') })
 
     const b = fakePlugin()

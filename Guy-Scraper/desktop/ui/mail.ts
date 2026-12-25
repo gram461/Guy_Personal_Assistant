@@ -45,5 +45,6 @@ export function isFromSchool(message: MailMessage, myEmail: string | null): bool
 }
 
 // A link that opens this conversation in Gmail, signed in as the account the app is connected to.
+// The address goes in ?authuser=, because the /u/ part of the path only takes an account number.
 export const gmailLink = (myEmail: string | null, threadId: string) =>
-  `https://mail.google.com/mail/u/${encodeURIComponent(myEmail ?? '0')}/#inbox/${encodeURIComponent(threadId)}`
+  `https://mail.google.com/mail/${myEmail ? `?authuser=${encodeURIComponent(myEmail)}` : 'u/0/'}#inbox/${encodeURIComponent(threadId)}`

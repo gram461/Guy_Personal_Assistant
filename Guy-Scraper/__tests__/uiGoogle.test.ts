@@ -109,7 +109,7 @@ describe('mail labels', () => {
   })
 
   it('builds a link to the conversation in the right Google account', () => {
-    expect(gmailLink('me@school.example', 'abc123')).toBe('https://mail.google.com/mail/u/me%40school.example/#inbox/abc123')
+    expect(gmailLink('me@school.example', 'abc123')).toBe('https://mail.google.com/mail/?authuser=me%40school.example#inbox/abc123')
     expect(gmailLink(null, 'x')).toBe('https://mail.google.com/mail/u/0/#inbox/x')
   })
 })
